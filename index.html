@@ -230,14 +230,23 @@ function engineStatus(text){document.querySelector('#engineStatus').textContent=
 function startEngine(){
  if(engineWorker)return;
  engineStatus('ŁADOWANIE SILNIKA…');document.querySelector('#engineTime').textContent='Ładowanie';
- const bootstrap=`self.Module={locateFile:(path)=>'https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/'+path};importScripts('https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js');`;
+ const bootstrap=`try{self.Module={locateFile:(path)=>'https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/'+path};importScripts('https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js');}catch(error){self.postMessage('ENGINE_BOOT_ERROR: '+(error&&error.stack?error.stack:String(error)));}`;
  const blob=new Blob([bootstrap],{type:'text/javascript'}),url=URL.createObjectURL(blob);
  try{engineWorker=new Worker(url);URL.revokeObjectURL(url)}catch(err){engineStatus('BŁĄD URUCHOMIENIA');document.querySelector('#engineTime').textContent='Błąd';note.textContent='Nie udało się uruchomić Stockfisha. Sprawdź połączenie z internetem.';return}
- engineWorker.onmessage=e=>handleEngineMessage(String(e.data));
+ engineWorker.onmessage=e=>{
+  const message=String(e.data);
+  if(message.startsWith('ENGINE_BOOT_ERROR:')){
+   engineStatus('BŁĄD ŁADOWANIA');document.querySelector('#engineTime').textContent='Błąd';
+   note.textContent='Błąd wewnątrz Workera Stockfish: '+message.slice(19);
+   engineBusy=false;return;
+  }
+  handleEngineMessage(message);
+ };
  engineWorker.onerror=e=>{
-  const reason=e?.message||e?.filename||'Nieznany błąd Workera';
+  const reason=e?.message||'Przeglądarka zablokowała uruchomienie skryptu Workera';
+  const where=e?.filename?(' Plik: '+e.filename+(e.lineno?':'+e.lineno:'')):'';
   engineStatus('BŁĄD SILNIKA');document.querySelector('#engineTime').textContent='Błąd';
-  note.textContent='Stockfish nie wystartował: '+reason+'. Jeśli komunikat będzie niejasny, prześlij zrzut konsoli przeglądarki (F12).';
+  note.textContent='Błąd Workera: '+reason+where+'.';
   engineBusy=false;
  };
  engineWorker.onmessageerror=()=>{
