@@ -224,7 +224,7 @@ document.querySelector('#pasteBtn').onclick=()=>{const p=prompt('Wklej zapis par
 document.querySelector('#pgnFile').onchange=async e=>{const f=e.target.files[0];if(f)loadPgn(await f.text());e.target.value=''};
 
 // Stockfish 19 Lite (jednowątkowy WASM) działa w osobnym workerze.
-let engineWorker=null,engineReady=false,engineBusy=false,engineRequest=0,lastEngineFen='';
+let engineWorker=null,engineReady=false,engineBusy=false,engineRequest=0,lastEngineFen='',enginePendingStart=false;
 const engineBase='https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/';
 function engineStatus(text){document.querySelector('#engineStatus').textContent=text}
 function startEngine(){
@@ -239,7 +239,7 @@ function startEngine(){
 }
 function handleEngineMessage(line){
  if(line==='uciok'){engineWorker.postMessage('isready');return}
- if(line==='readyok'){engineReady=true;engineStatus('STOCKFISH 19 · GOTOWY');document.querySelector('#engineTime').textContent='Gotowy';return}
+ if(line==='readyok'){engineReady=true;engineStatus('STOCKFISH 19 · GOTOWY');document.querySelector('#engineTime').textContent='Gotowy';if(enginePendingStart){enginePendingStart=false;analyzeCurrentPosition()}return}
  if(line.startsWith('info ')){
   const depth=line.match(/\\bdepth (\\d+)/),score=line.match(/\\bscore (cp|mate) (-?\\d+)/),pv=line.match(/\\bpv (.+)$/);
   if(depth)document.querySelector('#engineDepth').textContent=depth[1];
@@ -250,7 +250,7 @@ function handleEngineMessage(line){
  if(line.startsWith('bestmove ')){engineBusy=false;document.querySelector('#engineTime').textContent='Gotowe';engineStatus('STOCKFISH 19 · ANALIZA ZAKOŃCZONA');return}
 }
 function analyzeCurrentPosition(){
- if(!engineReady){startEngine();note.textContent='Uruchamiam Stockfisha. Kliknij „Oceń pozycję” ponownie, gdy silnik będzie gotowy.';return}
+ if(!engineReady){enginePendingStart=true;startEngine();note.textContent='Uruchamiam Stockfisha — analiza rozpocznie się automatycznie po załadowaniu silnika.';return}
  if(engineBusy)engineWorker.postMessage('stop');
  engineBusy=true;engineRequest++;lastEngineFen=game.fen();document.querySelector('#engineDepth').textContent='…';document.querySelector('#engineBest').textContent='…';document.querySelector('#engineTime').textContent='Analiza';engineStatus('ANALIZOWANIE…');
  engineWorker.postMessage('position fen '+lastEngineFen);engineWorker.postMessage('go depth 14');
