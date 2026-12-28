@@ -94,11 +94,15 @@ board.addEventListener('pointerdown',e=>{
  }
  dragFrom=sourceSq;
  if(sourceSq){
-  dragStart={x:e.clientX,y:e.clientY};
   const piece=game.get(sourceSq);
   dragGhostData=piece?{color:piece.color,type:piece.type}:null;
-  // Przy kliknięciu figura od razu przykleja się do kursora.
+  // Przechwytujemy wskaźnik na planszy, aby przeciąganie trwało
+  // także wtedy, gdy pole źródłowe zostanie odświeżone.
+  try{board.setPointerCapture(e.pointerId)}catch{}
+  // attachSelectedGhost czyści poprzedni stan, więc punkt startowy
+  // ustawiamy dopiero po utworzeniu ducha figury.
   if(piece)attachSelectedGhost(sourceSq,e.clientX,e.clientY);
+  dragStart={x:e.clientX,y:e.clientY};
  }
 });
 let dragGhostData=null;
