@@ -234,7 +234,17 @@ function startEngine(){
  const blob=new Blob([bootstrap],{type:'text/javascript'}),url=URL.createObjectURL(blob);
  try{engineWorker=new Worker(url);URL.revokeObjectURL(url)}catch(err){engineStatus('BŁĄD URUCHOMIENIA');document.querySelector('#engineTime').textContent='Błąd';note.textContent='Nie udało się uruchomić Stockfisha. Sprawdź połączenie z internetem.';return}
  engineWorker.onmessage=e=>handleEngineMessage(String(e.data));
- engineWorker.onerror=()=>{engineStatus('BŁĄD SILNIKA');document.querySelector('#engineTime').textContent='Błąd';engineBusy=false};
+ engineWorker.onerror=e=>{
+  const reason=e?.message||e?.filename||'Nieznany błąd Workera';
+  engineStatus('BŁĄD SILNIKA');document.querySelector('#engineTime').textContent='Błąd';
+  note.textContent='Stockfish nie wystartował: '+reason+'. Jeśli komunikat będzie niejasny, prześlij zrzut konsoli przeglądarki (F12).';
+  engineBusy=false;
+ };
+ engineWorker.onmessageerror=()=>{
+  engineStatus('BŁĄD KOMUNIKACJI');document.querySelector('#engineTime').textContent='Błąd';
+  note.textContent='Przeglądarka nie mogła odczytać komunikatu Stockfisha.';
+  engineBusy=false;
+ };
  engineWorker.postMessage('uci');
 }
 function handleEngineMessage(line){
