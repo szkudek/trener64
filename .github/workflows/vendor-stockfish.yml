@@ -1,0 +1,32 @@
+name: Vendor Stockfish assets
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/vendor-stockfish.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Download Stockfish package
+        run: |
+          npm pack stockfish@19.0.2
+          mkdir -p stockfish
+          tar -xzf stockfish-19.0.2.tgz package/bin/stockfish-19-lite-single.js package/bin/stockfish-19-lite-single.wasm
+          cp package/bin/stockfish-19-lite-single.js stockfish/
+          cp package/bin/stockfish-19-lite-single.wasm stockfish/
+      - name: Commit engine files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stockfish/stockfish-19-lite-single.js stockfish/stockfish-19-lite-single.wasm
+          git commit -m "Add local Stockfish 19 Lite engine files" || echo "No changes to commit"
+          git push
