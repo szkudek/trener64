@@ -20,13 +20,14 @@ jobs:
         run: |
           npm pack stockfish@19.0.2
           mkdir -p stockfish
-          tar -xzf stockfish-19.0.2.tgz package/bin/stockfish-19-lite-single.js package/bin/stockfish-19-lite-single.wasm
+          tar -xzf stockfish-19.0.2.tgz package/bin/stockfish-19-lite-single.js package/bin/stockfish-19-lite-single.wasm package/Copying.txt
           cp package/bin/stockfish-19-lite-single.js stockfish/
           cp package/bin/stockfish-19-lite-single.wasm stockfish/
+          cp package/Copying.txt stockfish/
       - name: Commit engine files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stockfish/stockfish-19-lite-single.js stockfish/stockfish-19-lite-single.wasm
+          git add stockfish/stockfish-19-lite-single.js stockfish/stockfish-19-lite-single.wasm stockfish/Copying.txt
           git commit -m "Add local Stockfish 19 Lite engine files" || echo "No changes to commit"
           git push
