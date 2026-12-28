@@ -39,10 +39,39 @@ function clear(){selected=null;targets=[]}
 function select(sq){const p=game.get(sq);if(p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);note.textContent=targets.length?'Wybierz podświetlone pole docelowe.':'Ta figura nie ma legalnych ruchów.'}else clear();render()}
 function play(from,to,promo='q'){try{const m=game.move({from,to,promotion:promo});if(!m)return false;clear();render();return true}catch{return false}}
 function promote(from,to){const color=game.turn(),box=document.querySelector('#choices');box.replaceChildren();['q','r','b','n'].forEach(t=>{const b=document.createElement('button'),img=document.createElement('img');img.src=ASSET+(color==='w'?'w':'b')+t.toUpperCase()+'.svg';img.alt=names[t];b.append(img);b.onclick=()=>{document.querySelector('#promotion').classList.remove('open');play(from,to,t)};box.append(b)});document.querySelector('#promotion').classList.add('open')}
-function moveOrSelect(from,to){const p=game.get(from);if(p&&p.color===game.turn()&&from!==to){select(from);return}const moves=game.moves({square:from,verbose:true}).filter(m=>m.to===to);if(!moves.length){if(game.get(to)?.color===game.turn())select(to);else{clear();note.textContent='Nielegalny ruch — wybierz inne pole.';render()}return}if(moves.some(m=>m.flags.includes('p')))promote(from,to);else if(!play(from,to))note.textContent='Nie można wykonać tego ruchu.'}
-board.addEventListener('click',e=>{const el=e.target.closest('.sq');if(!el)return;const to=el.dataset.sq;if(selected){if(to===selected){clear();render()}else moveOrSelect(selected,to)}else select(to)});
-board.addEventListener('pointerdown',e=>{const el=e.target.closest('.sq');if(el)dragFrom=el.dataset.sq});
-board.addEventListener('pointerup',e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq'),from=dragFrom;dragFrom=null;if(el&&from&&el.dataset.sq!==from){e.preventDefault();moveOrSelect(from,el.dataset.sq)}});
+function attemptMove(from,to){
+ const p=game.get(from);
+ if(!p||p.color!==game.turn())return false;
+ const moves=game.moves({square:from,verbose:true}).filter(m=>m.to===to);
+ if(!moves.length)return false;
+ if(moves.some(m=>m.flags.includes('p')))promote(from,to);
+ else play(from,to);
+ return true;
+}
+function tapSquare(sq){
+ if(!selected){select(sq);return}
+ if(sq===selected){clear();render();return}
+ if(attemptMove(selected,sq))return;
+ if(game.get(sq)?.color===game.turn()){select(sq);return}
+ clear();note.textContent='Nielegalny ruch — wybierz podświetlone pole.';render();
+}
+board.addEventListener('pointerdown',e=>{
+ const el=e.target.closest('.sq');if(!el)return;
+ dragFrom=el.dataset.sq;
+ try{board.setPointerCapture(e.pointerId)}catch{}
+});
+board.addEventListener('pointerup',e=>{
+ const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq');
+ const from=dragFrom;dragFrom=null;
+ if(!el||!from)return;
+ const to=el.dataset.sq;
+ if(from===to){tapSquare(to);return}
+ // Przeciągnięcie figury: wykonaj ruch bez dodatkowego zdarzenia click.
+ if(attemptMove(from,to))return;
+ if(game.get(from)?.color===game.turn()){select(from);note.textContent='Nielegalny ruch — wybierz podświetlone pole.';render()}
+});
+board.addEventListener('pointercancel',()=>{dragFrom=null});
+board.addEventListener('click',e=>e.preventDefault());
 document.querySelector('#undo').onclick=()=>{game.undo();clear();render()};
 document.querySelector('#reset').onclick=()=>{game.reset();flipped=false;clear();render()};
 document.querySelector('#flip').onclick=()=>{flipped=!flipped;clear();render()};
