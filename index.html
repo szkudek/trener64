@@ -133,10 +133,13 @@ function finishPointer(e){
 }
 board.addEventListener('pointerup',finishPointer);
 board.addEventListener('pointercancel',()=>{dragFrom=null;dragGhostData=null;removeDragGhost()});
-board.addEventListener('contextmenu',e=>{
+document.addEventListener('contextmenu',e=>{
+ const rect=board.getBoundingClientRect();
+ const overBoard=e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom;
+ if(!overBoard&&!selectedFollow)return;
  e.preventDefault();
  dragFrom=null;dragGhostData=null;clear();removeDragGhost();render();
-});
+},true);
 document.querySelector('#undo').onclick=()=>{game.undo();clear();render()};
 document.querySelector('#reset').onclick=()=>{game.reset();flipped=false;clear();render()};
 document.querySelector('#flip').onclick=()=>{flipped=!flipped;clear();render()};
