@@ -124,9 +124,17 @@ window.addEventListener('mousemove',moveDragGhost,true);
 function finishPointer(e){
  // Tylko lewy przycisk może zakończyć ruch. Prawy służy wyłącznie do anulowania.
  if(e.button!==0)return;
- const to=squareAtPoint(e),from=dragFrom;
+ const to=squareAtPoint(e),from=dragFrom,origin=selected;
  dragFrom=null;dragGhostData=null;removeDragGhost();
  if(!to)return;
+ // Najpierw sprawdzamy pole, z którego pochodzi zaznaczona figura.
+ // Nie uzależniamy anulowania od wartości dragFrom — mogła się zmienić
+ // podczas przejścia z trybu kliknięcia do trybu przeciągania.
+ if(origin&&to===origin&&(wasFollowingAtPointerDown||pointerTravelled)){
+  clear();removeDragGhost();render();
+  wasFollowingAtPointerDown=false;pointerTravelled=false;
+  return;
+ }
  if(from&&from!==to){
   if(attemptMove(from,to))return;
   if(game.get(to)?.color===game.turn()){select(to);return}
