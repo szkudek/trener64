@@ -241,12 +241,13 @@ async function startEngine(){
   if(!wasmResponse.ok)throw new Error('Plik WASM: HTTP '+wasmResponse.status);
   const [engineSource,wasmBytes]=await Promise.all([jsResponse.text(),wasmResponse.arrayBuffer()]);
   const engineBlobUrl=URL.createObjectURL(new Blob([engineSource],{type:'text/javascript'}));
-  const bootstrap=`self.onmessage=function(event){try{self.Module={wasmBinary:new Uint8Array(event.data)};importScripts('${engineBlobUrl}');}catch(error){self.postMessage('ENGINE_BOOT_ERROR: '+(error&&error.stack?error.stack:String(error)));}};`;
+  const bootstrap=`self.onmessage=function(event){try{self.Module={wasmBinary:new Uint8Array(event.data)};importScripts('${engineBlobUrl}');self.postMessage('ENGINE_BOOT_READY');}catch(error){self.postMessage('ENGINE_BOOT_ERROR: '+(error&&error.stack?error.stack:String(error)));}};`;
   const workerUrl=URL.createObjectURL(new Blob([bootstrap],{type:'text/javascript'}));
   try{engineWorker=new Worker(workerUrl)}catch(error){URL.revokeObjectURL(workerUrl);URL.revokeObjectURL(engineBlobUrl);throw error}
   URL.revokeObjectURL(workerUrl);
   engineWorker.onmessage=e=>{
    const message=String(e.data);
+   if(message==='ENGINE_BOOT_READY'){engineWorker.postMessage('uci');return;}
    if(message.startsWith('ENGINE_BOOT_ERROR:')){
     engineStatus('BŁĄD ŁADOWANIA');document.querySelector('#engineTime').textContent='Błąd';
     note.textContent='Błąd wewnątrz Workera Stockfish: '+message.slice(19);
