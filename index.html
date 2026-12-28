@@ -255,10 +255,10 @@ function startEngine(){
 }
 function handleEngineMessage(line){
  if(line==='uciok'){engineWorker.postMessage('isready');return}
- if(line==='readyok'){engineReady=true;engineStatus('STOCKFISH 19 · GOTOWY');document.querySelector('#engineTime').textContent='Gotowy';if(enginePendingStart){enginePendingStart=false;analyzeCurrentPosition()}return}
+ if(line==='readyok'){engineReady=true;engineStatus('STOCKFISH 19 · GOTOWY');document.querySelector('#engineTime').textContent='Gotowy';if(fullAnalysis&&fullAnalysis.running){enginePendingStart=false;runNextFullAnalysisPosition()}else if(enginePendingStart){enginePendingStart=false;analyzeCurrentPosition()}return}
  if(line.startsWith('info ')){
   const depth=line.match(/\bdepth (\d+)/),score=line.match(/\bscore (cp|mate) (-?\d+)/),pv=line.match(/\bpv (.+)$/);
-  if(fullAnalysis&&fullAnalysis.running&&score){const raw=Number(score[2]);fullAnalysis.currentScore=score[1]==='mate'?(raw>0?100000:-100000):raw;}
+  if(fullAnalysis&&fullAnalysis.running&&score){const raw=Number(score[2]),turn=fullAnalysis.positions[fullAnalysis.index].fen.split(' ')[1];const sideScore=score[1]==='mate'?(raw>0?100000:-100000):raw;fullAnalysis.currentScore=turn==='b'?-sideScore:sideScore;}
   if(depth)document.querySelector('#engineDepth').textContent=depth[1];
   if(score){let raw=Number(score[2]);if(game.turn()==='b')raw=-raw;let value=score[1]==='mate'?'M'+raw:(raw/100).toFixed(2);document.querySelector('#engineScore').innerHTML=(score[1]==='mate'?value:raw>0?'+'+value:value)+' <small>ocena białych</small>'}
   if(pv){try{const copy=new Chess(game.fen()),first=pv[1].split(' ')[0],from=first.slice(0,2),to=first.slice(2,4),promotion=first[4];const move=copy.move({from,to,promotion});document.querySelector('#engineBest').textContent=move?move.san:first}catch{}}
