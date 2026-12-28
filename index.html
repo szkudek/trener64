@@ -37,13 +37,13 @@ main{padding:30px 0 54px}.eyebrow{color:var(--accent);font-size:11px;text-transf
    <section class="panel moves"><h2>Przebieg partii</h2><div class="move-list"><div class="empty">Brak wczytanej partii. Dodaj plik PGN lub wklej zapis partii.</div></div><div class="mistakes"><div>⚑</div><div><b>Trener błędów</b><small>Po analizie przećwiczysz ruchy, które warto poprawić.</small></div></div></section>
   </aside>
  </section>
- <div class="footer">Trener64 · Nie tylko analizuj partie. Naucz się grać lepiej.</div>
+ <div class="footer">Trener64 · Nie tylko analizuj partie. Naucz się grać lepiej. <span style="opacity:.65">Figury: Cburnett</span></div>
 </main>
 </div>
 <script>
 const start=['bR','bN','bB','bQ','bK','bB','bN','bR',...'bP bP bP bP bP bP bP bP'.split(' '),...Array(32).fill(''),...'wP wP wP wP wP wP wP wP'.split(' '),'wR','wN','wB','wQ','wK','wB','wN','wR'];
 const board=document.getElementById('board');
-start.forEach((p,i)=>{const s=document.createElement('div');const row=Math.floor(i/8),col=i%8;s.className='sq '+((row+col)%2?'dark':'light');if(col===0)s.dataset.rank=String(8-row);if(row===7)s.dataset.file='abcdefgh'[col];s.setAttribute('aria-label','abcdefgh'[col]+(8-row)+(p?' '+p[1]:''));if(p){const e=document.createElement('img');e.className='piece '+(p[0]==='w'?'white':'black');e.alt=p;e.draggable=false;e.src='https://chessboardjs.com/img/chesspieces/wikipedia/'+p+'.png';e.onerror=()=>{e.style.display='none'};s.append(e)}board.append(s)});
+start.forEach((p,i)=>{const s=document.createElement('div');const row=Math.floor(i/8),col=i%8;s.className='sq '+((row+col)%2?'dark':'light');if(col===0)s.dataset.rank=String(8-row);if(row===7)s.dataset.file='abcdefgh'[col];s.setAttribute('aria-label','abcdefgh'[col]+(8-row)+(p?' '+p[1]:''));if(p){const e=document.createElement('img');e.className='piece '+(p[0]==='w'?'white':'black');e.alt=p;e.draggable=false;e.src='https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/'+p+'.svg';e.onerror=()=>{e.style.display='none'};s.append(e)}board.append(s)});
 document.getElementById('pgnFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)document.querySelector('.board-note').textContent='Wybrano plik: '+f.name+' — import PGN zostanie podłączony w kolejnym etapie.'});
 document.getElementById('pasteBtn').addEventListener('click',()=>{const p=prompt('Wklej zapis partii PGN:');if(p&&p.trim())document.querySelector('.board-note').textContent='PGN wklejony ('+p.trim().length+' znaków). Parser i analiza zostaną podłączone w kolejnym etapie.'});
 </script>
