@@ -15,6 +15,7 @@ import { Chess } from 'https://esm.sh/chess.js@1.4.0';
 const ASSET='https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/';
 const game=new Chess(),board=document.querySelector('#board'),note=document.querySelector('#note'),moveList=document.querySelector('#moveList');
 let flipped=false,selected=null,targets=[],dragFrom=null,dragGhost=null,dragStart=null,dragMoved=false,selectedFollow=false;
+let wasFollowingAtPointerDown=false,pointerTravelled=false;
 const files='abcdefgh',names={p:'pion',n:'skoczek',b:'goniec',r:'wieża',q:'hetman',k:'król'};
 const square=(f,r)=>files[f]+(8-r);
 function render(){
@@ -85,6 +86,8 @@ function attachSelectedGhost(sq,x,y){
 board.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
  e.preventDefault();
+ wasFollowingAtPointerDown=selectedFollow;
+ pointerTravelled=false;
  const sq=squareAtPoint(e);if(!sq)return;
  const p=game.get(sq);
  let sourceSq=null;
@@ -109,6 +112,7 @@ board.addEventListener('pointerdown',e=>{
 let dragGhostData=null;
 function moveDragGhost(e){
  if(!dragGhost)return;
+ if(dragStart&&Math.hypot(e.clientX-dragStart.x,e.clientY-dragStart.y)>4)pointerTravelled=true;
  // Ustawiamy pozycję bezpośrednio względem okna przeglądarki.
  dragGhost.style.left=(e.clientX)+'px';
  dragGhost.style.top=(e.clientY)+'px';
@@ -129,6 +133,13 @@ function finishPointer(e){
   note.textContent='Nielegalny ruch — wybierz podświetlone pole.';render();return;
  }
  if(from&&from===to){
+  // Powrót na pole startowe anuluje ruch, jeśli figura była już
+  // przyklejona przed tym kliknięciem albo została przeciągnięta.
+  if(wasFollowingAtPointerDown||pointerTravelled){
+   clear();removeDragGhost();render();
+   return;
+  }
+  // Pierwsze kliknięcie figury pozostawia ją przyklejoną do kursora.
   if(game.get(to)?.color===game.turn()){select(to);attachSelectedGhost(to,e.clientX,e.clientY)}
   return;
  }
