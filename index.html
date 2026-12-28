@@ -84,8 +84,8 @@ function render(){
 }
 function clear(){selected=null;targets=[]}
 function select(sq){const p=game.get(sq);if(p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);note.textContent=targets.length?'Wybierz podświetlone pole docelowe.':'Ta figura nie ma legalnych ruchów.'}else clear();render()}
-function play(from,to,promo='q'){try{const m=game.move({from,to,promotion:promo});if(!m)return false;moveTimeline=moveTimeline.slice(0,moveCursor);moveTimeline.push(m.san);moveCursor++;clear();render();return true}catch{return false}}
-function goToPly(ply){const target=Math.max(0,Math.min(moveTimeline.length,ply));try{game.reset();for(const san of moveTimeline.slice(0,target))game.move(san);moveCursor=target;clear();removeDragGhost();dragFrom=null;render()}catch{note.textContent='Nie udało się przejść do wybranego ruchu.'}}
+function play(from,to,promo='q'){try{const m=game.move({from,to,promotion:promo});if(!m)return false;moveTimeline=moveTimeline.slice(0,moveCursor);moveTimeline.push(m.san);moveCursor++;clear();render();analyzeCurrentPosition();return true}catch{return false}}
+function goToPly(ply){const target=Math.max(0,Math.min(moveTimeline.length,ply));try{game.reset();for(const san of moveTimeline.slice(0,target))game.move(san);moveCursor=target;clear();removeDragGhost();dragFrom=null;render();analyzeCurrentPosition()}catch{note.textContent='Nie udało się przejść do wybranego ruchu.'}}
 function promote(from,to){const color=game.turn(),box=document.querySelector('#choices');box.replaceChildren();['q','r','b','n'].forEach(t=>{const b=document.createElement('button'),img=document.createElement('img');img.src=ASSET+(color==='w'?'w':'b')+t.toUpperCase()+'.svg';img.alt=names[t];b.append(img);b.onclick=()=>{document.querySelector('#promotion').classList.remove('open');play(from,to,t)};box.append(b)});document.querySelector('#promotion').classList.add('open')}
 function attemptMove(from,to){
  const p=game.get(from);
@@ -219,12 +219,12 @@ document.querySelector('#firstMove').onclick=()=>goToPly(0);document.querySelect
 window.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;if(e.key==='ArrowLeft'){e.preventDefault();goToPly(moveCursor-1)}else if(e.key==='ArrowRight'){e.preventDefault();goToPly(moveCursor+1)}});
 document.querySelector('#reset').onclick=()=>{game.reset();moveTimeline=[];moveCursor=0;flipped=false;clear();removeDragGhost();render()};
 document.querySelector('#flip').onclick=()=>{flipped=!flipped;clear();render()};
-function loadPgn(pgn){try{const test=new Chess();test.loadPgn(pgn);game.loadPgn(pgn);moveTimeline=game.history();moveCursor=moveTimeline.length;clear();removeDragGhost();render();note.textContent='Wczytano PGN · '+moveTimeline.length+' półruchów.'}catch{note.textContent='Nie udało się odczytać PGN. Sprawdź zapis partii.'}}
+function loadPgn(pgn){try{const test=new Chess();test.loadPgn(pgn);game.loadPgn(pgn);moveTimeline=game.history();moveCursor=moveTimeline.length;clear();removeDragGhost();render();note.textContent='Wczytano PGN · '+moveTimeline.length+' półruchów.';analyzeCurrentPosition()}catch{note.textContent='Nie udało się odczytać PGN. Sprawdź zapis partii.'}}
 document.querySelector('#pasteBtn').onclick=()=>{const p=prompt('Wklej zapis partii PGN:');if(p?.trim())loadPgn(p)};
 document.querySelector('#pgnFile').onchange=async e=>{const f=e.target.files[0];if(f)loadPgn(await f.text());e.target.value=''};
 
 // Stockfish 19 Lite (jednowątkowy WASM) działa w osobnym workerze.
-let engineWorker=null,engineReady=false,engineBusy=false,engineRequest=0,lastEngineFen='',enginePendingStart=false;
+let engineWorker=null,engineReady=false,engineBusy=false,engineRequest=0,lastEngineFen='',enginePendingStart=false,engineQueuedFen=null;
 const engineBase='https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/';
 function engineStatus(text){document.querySelector('#engineStatus').textContent=text}
 function startEngine(){
@@ -262,13 +262,17 @@ function handleEngineMessage(line){
   if(pv){try{const copy=new Chess(game.fen()),first=pv[1].split(' ')[0],from=first.slice(0,2),to=first.slice(2,4),promotion=first[4];const move=copy.move({from,to,promotion});document.querySelector('#engineBest').textContent=move?move.san:first}catch{}}
   return;
  }
- if(line.startsWith('bestmove ')){engineBusy=false;document.querySelector('#engineTime').textContent='Gotowe';engineStatus('STOCKFISH 19 · ANALIZA ZAKOŃCZONA');return}
+ if(line.startsWith('bestmove ')){engineBusy=false;if(engineQueuedFen){const nextFen=engineQueuedFen;engineQueuedFen=null;startEngineAnalysis(nextFen);return}document.querySelector('#engineTime').textContent='Gotowe';engineStatus('STOCKFISH 19 · ANALIZA ZAKOŃCZONA');return}
+}
+function startEngineAnalysis(fen){
+ engineBusy=true;engineRequest++;lastEngineFen=fen;document.querySelector('#engineDepth').textContent='…';document.querySelector('#engineBest').textContent='…';document.querySelector('#engineTime').textContent='Analiza';engineStatus('ANALIZOWANIE…');
+ engineWorker.postMessage('position fen '+fen);engineWorker.postMessage('go depth 14');
 }
 function analyzeCurrentPosition(){
+ const fen=game.fen();
  if(!engineReady){enginePendingStart=true;startEngine();note.textContent='Uruchamiam Stockfisha — analiza rozpocznie się automatycznie po załadowaniu silnika.';return}
- if(engineBusy)engineWorker.postMessage('stop');
- engineBusy=true;engineRequest++;lastEngineFen=game.fen();document.querySelector('#engineDepth').textContent='…';document.querySelector('#engineBest').textContent='…';document.querySelector('#engineTime').textContent='Analiza';engineStatus('ANALIZOWANIE…');
- engineWorker.postMessage('position fen '+lastEngineFen);engineWorker.postMessage('go depth 14');
+ if(engineBusy){engineQueuedFen=fen;engineWorker.postMessage('stop');return}
+ startEngineAnalysis(fen);
 }
 document.querySelector('#analyzePosition').addEventListener('click',analyzeCurrentPosition);
 render();
