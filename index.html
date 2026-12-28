@@ -231,15 +231,27 @@ async function startEngine(){
  if(engineWorker)return;
  engineStatus('ŁADOWANIE SILNIKA…');document.querySelector('#engineTime').textContent='Pobieranie';
  note.textContent='Pobieram pliki Stockfish 19…';
- const base='https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/';
+ const engineSources=[
+  'https://unpkg.com/stockfish@19.0.2/bin/',
+  'https://fastly.jsdelivr.net/npm/stockfish@19.0.2/bin/',
+  'https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/'
+ ];
  try{
-  const [jsResponse,wasmResponse]=await Promise.all([
-   fetch(base+'stockfish-19-lite-single.js',{mode:'cors',cache:'force-cache'}),
-   fetch(base+'stockfish-19-lite-single.wasm',{mode:'cors',cache:'force-cache'})
-  ]);
-  if(!jsResponse.ok)throw new Error('Plik JS: HTTP '+jsResponse.status);
-  if(!wasmResponse.ok)throw new Error('Plik WASM: HTTP '+wasmResponse.status);
-  const [engineSource,wasmBytes]=await Promise.all([jsResponse.text(),wasmResponse.arrayBuffer()]);
+  let engineSource=null,wasmBytes=null,lastDownloadError=null;
+  for(const base of engineSources){
+   try{
+    const [jsResponse,wasmResponse]=await Promise.all([
+     fetch(base+'stockfish-19-lite-single.js',{mode:'cors',cache:'force-cache'}),
+     fetch(base+'stockfish-19-lite-single.wasm',{mode:'cors',cache:'force-cache'})
+    ]);
+    if(!jsResponse.ok)throw new Error('Plik JS: HTTP '+jsResponse.status+' ('+base+')');
+    if(!wasmResponse.ok)throw new Error('Plik WASM: HTTP '+wasmResponse.status+' ('+base+')');
+    [engineSource,wasmBytes]=await Promise.all([jsResponse.text(),wasmResponse.arrayBuffer()]);
+    if(engineSource.length<10000||wasmBytes.byteLength<1000000)throw new Error('Pobrane pliki Stockfisha są niekompletne ('+base+')');
+    break;
+   }catch(error){lastDownloadError=error}
+  }
+  if(!engineSource||!wasmBytes)throw lastDownloadError||new Error('Nie znaleziono działającego źródła plików Stockfisha');
   const engineBlobUrl=URL.createObjectURL(new Blob([engineSource],{type:'text/javascript'}));
   const bootstrap=`self.onmessage=function(event){try{self.Module={wasmBinary:new Uint8Array(event.data)};importScripts('${engineBlobUrl}');self.postMessage('ENGINE_BOOT_READY');}catch(error){self.postMessage('ENGINE_BOOT_ERROR: '+(error&&error.stack?error.stack:String(error)));}};`;
   const workerUrl=URL.createObjectURL(new Blob([bootstrap],{type:'text/javascript'}));
