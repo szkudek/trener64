@@ -83,21 +83,22 @@ function attachSelectedGhost(sq,x,y){
  document.body.append(dragGhost);selectedFollow=true;
 }
 board.addEventListener('pointerdown',e=>{
+ if(e.button===2)return;
  const sq=squareAtPoint(e);if(!sq)return;
  const p=game.get(sq);
+ let sourceSq=null;
  if(p&&p.color===game.turn()){
-  selectedFollow=false;
-  dragFrom=sq;
-  select(sq); // Podświetl legalne ruchy od razu po wciśnięciu figury.
-  const source=board.querySelector('[data-sq="'+sq+'"]');
-  if(source&&dragGhost)source.classList.add('drag-source');
- }else{
-  dragFrom=selected; // Można też przeciągać figurę po wcześniejszym zaznaczeniu.
+  sourceSq=sq;select(sq);
+ }else if(selected){
+  sourceSq=selected;
  }
- if(dragFrom){
+ dragFrom=sourceSq;
+ if(sourceSq){
   dragStart={x:e.clientX,y:e.clientY};
-  const piece=game.get(dragFrom);
-  if(piece)dragGhostData={color:piece.color,type:piece.type};
+  const piece=game.get(sourceSq);
+  dragGhostData=piece?{color:piece.color,type:piece.type}:null;
+  // Przy kliknięciu figura od razu przykleja się do kursora.
+  if(piece)attachSelectedGhost(sourceSq,e.clientX,e.clientY);
  }
 });
 let dragGhostData=null;
@@ -106,24 +107,12 @@ window.addEventListener('pointermove',e=>{
   dragGhost.style.left=e.clientX+'px';dragGhost.style.top=e.clientY+'px';return;
  }
  if(!dragFrom||!dragStart||!dragGhostData)return;
- const dx=e.clientX-dragStart.x,dy=e.clientY-dragStart.y;
- if(!dragMoved&&Math.hypot(dx,dy)<4)return;
- if(!dragGhost){
-  dragMoved=true;
-  const source=board.querySelector('[data-sq="'+dragFrom+'"]');
-  if(source)source.classList.add('drag-source');
-  dragGhost=document.createElement('img');
-  dragGhost.className='drag-ghost';
-  dragGhost.alt='';
-  dragGhost.src=ASSET+(dragGhostData.color==='w'?'w':'b')+dragGhostData.type.toUpperCase()+'.svg';
-  const size=board.getBoundingClientRect().width/8;
-  dragGhost.style.width=size+'px';dragGhost.style.height=size+'px';
-  document.body.append(dragGhost);
+ if(dragGhost){
+  dragGhost.style.left=e.clientX+'px';dragGhost.style.top=e.clientY+'px';return;
  }
- dragGhost.style.left=e.clientX+'px';dragGhost.style.top=e.clientY+'px';
 });
 function finishPointer(e){
- const to=squareAtPoint(e),from=dragFrom,moved=dragMoved;
+ const to=squareAtPoint(e),from=dragFrom;
  dragFrom=null;dragGhostData=null;removeDragGhost();
  if(!to)return;
  if(from&&from!==to){
@@ -131,16 +120,23 @@ function finishPointer(e){
   if(game.get(to)?.color===game.turn()){select(to);return}
   note.textContent='Nielegalny ruch — wybierz podświetlone pole.';render();return;
  }
- if(!from&&selected&&selected!==to){
+ if(from&&from===to){
+  if(game.get(to)?.color===game.turn()){select(to);attachSelectedGhost(to,e.clientX,e.clientY)}
+  return;
+ }
+ if(selected&&selected!==to){
   if(attemptMove(selected,to))return;
-  if(game.get(to)?.color===game.turn()){select(to);return}
+  if(game.get(to)?.color===game.turn()){select(to);attachSelectedGhost(to,e.clientX,e.clientY);return}
   note.textContent='Nielegalny ruch — wybierz podświetlone pole.';render();return;
  }
  if(!selected)select(to);
- if(from&&from===to&&selected===to)attachSelectedGhost(to,e.clientX,e.clientY);
 }
 board.addEventListener('pointerup',finishPointer);
 board.addEventListener('pointercancel',()=>{dragFrom=null;dragGhostData=null;removeDragGhost()});
+board.addEventListener('contextmenu',e=>{
+ e.preventDefault();
+ dragFrom=null;dragGhostData=null;clear();removeDragGhost();render();
+});
 document.querySelector('#undo').onclick=()=>{game.undo();clear();render()};
 document.querySelector('#reset').onclick=()=>{game.reset();flipped=false;clear();render()};
 document.querySelector('#flip').onclick=()=>{flipped=!flipped;clear();render()};
