@@ -14,7 +14,7 @@
 import { Chess } from 'https://esm.sh/chess.js@1.4.0';
 const ASSET='https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/';
 const game=new Chess(),board=document.querySelector('#board'),note=document.querySelector('#note'),moveList=document.querySelector('#moveList');
-let flipped=false,selected=null,targets=[],dragFrom=null,dragGhost=null,dragStart=null,dragMoved=false;
+let flipped=false,selected=null,targets=[],dragFrom=null,dragGhost=null,dragStart=null,dragMoved=false,selectedFollow=false;
 const files='abcdefgh',names={p:'pion',n:'skoczek',b:'goniec',r:'wieża',q:'hetman',k:'król'};
 const square=(f,r)=>files[f]+(8-r);
 function render(){
@@ -65,15 +65,32 @@ function squareAtPoint(e){
 }
 function removeDragGhost(){
  if(dragGhost){dragGhost.remove();dragGhost=null}
+ selectedFollow=false;
  board.querySelectorAll('.drag-source').forEach(el=>el.classList.remove('drag-source'));
  dragStart=null;dragMoved=false;
+}
+function attachSelectedGhost(sq,x,y){
+ const piece=game.get(sq);if(!piece)return;
+ removeDragGhost();
+ const source=board.querySelector('[data-sq="'+sq+'"]');
+ if(source)source.classList.add('drag-source');
+ dragGhost=document.createElement('img');
+ dragGhost.className='drag-ghost';dragGhost.alt='';
+ dragGhost.src=ASSET+(piece.color==='w'?'w':'b')+piece.type.toUpperCase()+'.svg';
+ const size=board.getBoundingClientRect().width/8;
+ dragGhost.style.width=size+'px';dragGhost.style.height=size+'px';
+ dragGhost.style.left=x+'px';dragGhost.style.top=y+'px';
+ document.body.append(dragGhost);selectedFollow=true;
 }
 board.addEventListener('pointerdown',e=>{
  const sq=squareAtPoint(e);if(!sq)return;
  const p=game.get(sq);
  if(p&&p.color===game.turn()){
+  selectedFollow=false;
   dragFrom=sq;
   select(sq); // Podświetl legalne ruchy od razu po wciśnięciu figury.
+  const source=board.querySelector('[data-sq="'+sq+'"]');
+  if(source&&dragGhost)source.classList.add('drag-source');
  }else{
   dragFrom=selected; // Można też przeciągać figurę po wcześniejszym zaznaczeniu.
  }
@@ -85,6 +102,9 @@ board.addEventListener('pointerdown',e=>{
 });
 let dragGhostData=null;
 window.addEventListener('pointermove',e=>{
+ if(!dragFrom&&selectedFollow&&dragGhost){
+  dragGhost.style.left=e.clientX+'px';dragGhost.style.top=e.clientY+'px';return;
+ }
  if(!dragFrom||!dragStart||!dragGhostData)return;
  const dx=e.clientX-dragStart.x,dy=e.clientY-dragStart.y;
  if(!dragMoved&&Math.hypot(dx,dy)<4)return;
@@ -117,6 +137,7 @@ function finishPointer(e){
   note.textContent='Nielegalny ruch — wybierz podświetlone pole.';render();return;
  }
  if(!selected)select(to);
+ if(from&&from===to&&selected===to)attachSelectedGhost(to,e.clientX,e.clientY);
 }
 board.addEventListener('pointerup',finishPointer);
 board.addEventListener('pointercancel',()=>{dragFrom=null;dragGhostData=null;removeDragGhost()});
