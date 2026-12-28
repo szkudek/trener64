@@ -243,7 +243,7 @@ function handleEngineMessage(line){
  if(line.startsWith('info ')){
   const depth=line.match(/\\bdepth (\\d+)/),score=line.match(/\\bscore (cp|mate) (-?\\d+)/),pv=line.match(/\\bpv (.+)$/);
   if(depth)document.querySelector('#engineDepth').textContent=depth[1];
-  if(score){let value=score[2]==='mate'?'M'+score[3]:(Number(score[3])/100).toFixed(2);if(score[1]==='cp'&&game.turn()==='b')value=(-Number(value)).toFixed(2);document.querySelector('#engineScore').innerHTML=(Number.isNaN(Number(value))?value:value>0?'+'+value:value)+' <small>ocena białych</small>'}
+  if(score){let raw=Number(score[2]);if(game.turn()==='b')raw=-raw;let value=score[1]==='mate'?'M'+raw:(raw/100).toFixed(2);document.querySelector('#engineScore').innerHTML=(score[1]==='mate'?value:raw>0?'+'+value:value)+' <small>ocena białych</small>'}
   if(pv){try{const copy=new Chess(game.fen()),first=pv[1].split(' ')[0],from=first.slice(0,2),to=first.slice(2,4),promotion=first[4];const move=copy.move({from,to,promotion});document.querySelector('#engineBest').textContent=move?move.san:first}catch{}}
   return;
  }
