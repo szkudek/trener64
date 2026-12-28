@@ -112,6 +112,8 @@ window.addEventListener('pointermove',e=>{
  }
 });
 function finishPointer(e){
+ // Tylko lewy przycisk może zakończyć ruch. Prawy służy wyłącznie do anulowania.
+ if(e.button!==0)return;
  const to=squareAtPoint(e),from=dragFrom;
  dragFrom=null;dragGhostData=null;removeDragGhost();
  if(!to)return;
@@ -131,8 +133,8 @@ function finishPointer(e){
  }
  if(!selected)select(to);
 }
-board.addEventListener('pointerup',finishPointer);
-board.addEventListener('pointercancel',()=>{dragFrom=null;dragGhostData=null;removeDragGhost()});
+window.addEventListener('pointerup',finishPointer);
+window.addEventListener('pointercancel',()=>{dragFrom=null;dragGhostData=null;removeDragGhost()});
 document.addEventListener('contextmenu',e=>{
  const rect=board.getBoundingClientRect();
  const overBoard=e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom;
