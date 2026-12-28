@@ -83,7 +83,8 @@ function attachSelectedGhost(sq,x,y){
  document.body.append(dragGhost);selectedFollow=true;
 }
 board.addEventListener('pointerdown',e=>{
- if(e.button===2)return;
+ if(e.button!==0)return;
+ e.preventDefault();
  const sq=squareAtPoint(e);if(!sq)return;
  const p=game.get(sq);
  let sourceSq=null;
@@ -106,15 +107,13 @@ board.addEventListener('pointerdown',e=>{
  }
 });
 let dragGhostData=null;
-window.addEventListener('pointermove',e=>{
- if(!dragFrom&&selectedFollow&&dragGhost){
-  dragGhost.style.left=e.clientX+'px';dragGhost.style.top=e.clientY+'px';return;
- }
- if(!dragFrom||!dragStart||!dragGhostData)return;
- if(dragGhost){
-  dragGhost.style.left=e.clientX+'px';dragGhost.style.top=e.clientY+'px';return;
- }
-});
+document.addEventListener('pointermove',e=>{
+ // Duch figury ma podążać za kursorem niezależnie od tego,
+ // czy ruch rozpoczął się przeciągnięciem, czy kliknięciem.
+ if(!dragGhost)return;
+ dragGhost.style.left=e.clientX+'px';
+ dragGhost.style.top=e.clientY+'px';
+},true);
 function finishPointer(e){
  // Tylko lewy przycisk może zakończyć ruch. Prawy służy wyłącznie do anulowania.
  if(e.button!==0)return;
