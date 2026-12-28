@@ -266,7 +266,6 @@ async function startEngine(){
    engineBusy=false;
   };
   engineWorker.postMessage(wasmBytes,[wasmBytes]);
-  URL.revokeObjectURL(engineBlobUrl);
   document.querySelector('#engineTime').textContent='Inicjalizacja';
  }catch(error){
   engineWorker=null;engineStatus('BŁĄD POBIERANIA');document.querySelector('#engineTime').textContent='Błąd';
