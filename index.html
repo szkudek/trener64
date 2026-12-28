@@ -227,50 +227,17 @@ document.querySelector('#pgnFile').onchange=async e=>{const f=e.target.files[0];
 let engineWorker=null,engineReady=false,engineBusy=false,engineRequest=0,lastEngineFen='',enginePendingStart=false;
 const engineBase='https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/';
 function engineStatus(text){document.querySelector('#engineStatus').textContent=text}
-async function startEngine(){
+function startEngine(){
  if(engineWorker)return;
- engineStatus('ŁADOWANIE SILNIKA…');document.querySelector('#engineTime').textContent='Pobieranie';
- note.textContent='Pobieram pliki Stockfish 19…';
- const engineSources=[
-  'https://unpkg.com/stockfish@19.0.2/bin/',
-  'https://fastly.jsdelivr.net/npm/stockfish@19.0.2/bin/',
-  'https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/'
- ];
+ engineStatus('ŁADOWANIE SILNIKA…');document.querySelector('#engineTime').textContent='Inicjalizacja';
+ note.textContent='Uruchamiam lokalny plik Stockfish 19…';
  try{
-  let engineSource=null,wasmBytes=null,lastDownloadError=null;
-  for(const base of engineSources){
-   try{
-    const [jsResponse,wasmResponse]=await Promise.all([
-     fetch(base+'stockfish-19-lite-single.js',{mode:'cors',cache:'force-cache'}),
-     fetch(base+'stockfish-19-lite-single.wasm',{mode:'cors',cache:'force-cache'})
-    ]);
-    if(!jsResponse.ok)throw new Error('Plik JS: HTTP '+jsResponse.status+' ('+base+')');
-    if(!wasmResponse.ok)throw new Error('Plik WASM: HTTP '+wasmResponse.status+' ('+base+')');
-    [engineSource,wasmBytes]=await Promise.all([jsResponse.text(),wasmResponse.arrayBuffer()]);
-    if(engineSource.length<10000||wasmBytes.byteLength<1000000)throw new Error('Pobrane pliki Stockfisha są niekompletne ('+base+')');
-    break;
-   }catch(error){lastDownloadError=error}
-  }
-  if(!engineSource||!wasmBytes)throw lastDownloadError||new Error('Nie znaleziono działającego źródła plików Stockfisha');
-  const engineBlobUrl=URL.createObjectURL(new Blob([engineSource],{type:'text/javascript'}));
-  const bootstrap=`self.onmessage=function(event){try{self.Module={wasmBinary:new Uint8Array(event.data)};importScripts('${engineBlobUrl}');self.postMessage('ENGINE_BOOT_READY');}catch(error){self.postMessage('ENGINE_BOOT_ERROR: '+(error&&error.stack?error.stack:String(error)));}};`;
-  const workerUrl=URL.createObjectURL(new Blob([bootstrap],{type:'text/javascript'}));
-  try{engineWorker=new Worker(workerUrl)}catch(error){URL.revokeObjectURL(workerUrl);URL.revokeObjectURL(engineBlobUrl);throw error}
-  URL.revokeObjectURL(workerUrl);
-  engineWorker.onmessage=e=>{
-   const message=String(e.data);
-   if(message==='ENGINE_BOOT_READY'){engineWorker.postMessage('uci');return;}
-   if(message.startsWith('ENGINE_BOOT_ERROR:')){
-    engineStatus('BŁĄD ŁADOWANIA');document.querySelector('#engineTime').textContent='Błąd';
-    note.textContent='Błąd wewnątrz Workera Stockfish: '+message.slice(19);
-    engineBusy=false;return;
-   }
-   handleEngineMessage(message);
-  };
+  engineWorker=new Worker('./stockfish/stockfish-19-lite-single.js');
+  engineWorker.onmessage=e=>handleEngineMessage(String(e.data));
   engineWorker.onerror=e=>{
-   const reason=e?.message||'Przeglądarka zablokowała uruchomienie skryptu Workera';
+   const reason=e?.message||'Nie udało się uruchomić lokalnego Workera Stockfish';
    engineStatus('BŁĄD SILNIKA');document.querySelector('#engineTime').textContent='Błąd';
-   note.textContent='Błąd Workera: '+reason;
+   note.textContent='Błąd lokalnego Stockfisha: '+reason;
    engineBusy=false;engineWorker=null;
   };
   engineWorker.onmessageerror=()=>{
@@ -278,11 +245,10 @@ async function startEngine(){
    note.textContent='Przeglądarka nie mogła odczytać komunikatu Stockfisha.';
    engineBusy=false;
   };
-  engineWorker.postMessage(wasmBytes,[wasmBytes]);
-  document.querySelector('#engineTime').textContent='Inicjalizacja';
+  engineWorker.postMessage('uci');
  }catch(error){
-  engineWorker=null;engineStatus('BŁĄD POBIERANIA');document.querySelector('#engineTime').textContent='Błąd';
-  note.textContent='Nie udało się pobrać Stockfisha: '+(error?.message||String(error))+'. Sprawdź połączenie z internetem lub blokadę CDN.';
+  engineWorker=null;engineStatus('BŁĄD SILNIKA');document.querySelector('#engineTime').textContent='Błąd';
+  note.textContent='Nie udało się uruchomić lokalnego Stockfisha: '+(error?.message||String(error));
   engineBusy=false;
  }
 }
