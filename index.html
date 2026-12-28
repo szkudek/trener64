@@ -107,13 +107,16 @@ board.addEventListener('pointerdown',e=>{
  }
 });
 let dragGhostData=null;
-document.addEventListener('pointermove',e=>{
- // Duch figury ma podążać za kursorem niezależnie od tego,
- // czy ruch rozpoczął się przeciągnięciem, czy kliknięciem.
+function moveDragGhost(e){
  if(!dragGhost)return;
- dragGhost.style.left=e.clientX+'px';
- dragGhost.style.top=e.clientY+'px';
-},true);
+ // Ustawiamy pozycję bezpośrednio względem okna przeglądarki.
+ dragGhost.style.left=(e.clientX)+'px';
+ dragGhost.style.top=(e.clientY)+'px';
+}
+window.addEventListener('pointermove',moveDragGhost,true);
+// Zapasowa obsługa myszy dla przeglądarek, które gubią pointermove
+// podczas przechwytywania wskaźnika przez planszę.
+window.addEventListener('mousemove',moveDragGhost,true);
 function finishPointer(e){
  // Tylko lewy przycisk może zakończyć ruch. Prawy służy wyłącznie do anulowania.
  if(e.button!==0)return;
